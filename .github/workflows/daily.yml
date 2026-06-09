@@ -1,0 +1,51 @@
+name: Daily AI Radar
+
+on:
+  workflow_dispatch:
+  schedule:
+    # GitHub cron uses UTC. 05:00 UTC is 07:00 in Warsaw during summer time.
+    - cron: "0 5 * * *"
+
+jobs:
+  send-digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Restore seen links memory
+        uses: actions/cache@v4
+        with:
+          path: seen_links.json
+          key: seen-links-${{ github.run_id }}
+          restore-keys: |
+            seen-links-
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Send morning digest
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GROQ_MODEL: ${{ vars.GROQ_MODEL || 'llama-3.1-8b-instant' }}
+          TIMEZONE: Europe/Warsaw
+          DIGEST_LANGUAGE: Ukrainian
+          DIGEST_MODE: ${{ vars.DIGEST_MODE || 'ai' }}
+          DIGEST_LIMIT: "10"
+          LOOKBACK_DAYS: "2"
+          MAX_CANDIDATES_FOR_LLM: "12"
+          SOURCE_TEXT_CHARS: "700"
+          MAX_COMPLETION_TOKENS: "1800"
+          SEEN_LINKS_ENABLED: "true"
+          SEEN_LINKS_PATH: seen_links.json
+          SEEN_MEMORY_DAYS: "21"
+        run: python main.py

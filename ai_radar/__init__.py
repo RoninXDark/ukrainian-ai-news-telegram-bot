@@ -1,0 +1,2 @@
+"""Daily AI Radar package."""
+
